@@ -1,0 +1,26 @@
+FROM python:3.11-slim
+
+LABEL maintainer="Gabriel Demetrios Lafis"
+
+WORKDIR /app
+
+RUN groupadd --gid 1000 appuser \
+    && useradd --uid 1000 --gid 1000 --no-create-home appuser
+
+COPY requirements.txt .
+
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY src/ src/
+COPY pyproject.toml .
+
+RUN chown -R appuser:appuser /app
+
+USER appuser
+
+EXPOSE 8501
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import httpx; r = httpx.get('http://localhost:8501/_stcore/health'); r.raise_for_status()"
+
+CMD ["streamlit", "run", "src/ui/app.py", "--server.port", "8501", "--server.headless", "true"]
